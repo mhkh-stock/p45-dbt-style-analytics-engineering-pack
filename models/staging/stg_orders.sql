@@ -16,7 +16,9 @@ from (
         updated_at                   as updated_at,
         row_number() over (
             partition by cast(order_id as integer)
-            order by updated_at desc
+            -- latest version wins; _loaded_at/rowid break an
+            -- updated_at tie (same-second correction) deterministically
+            order by updated_at desc, _loaded_at desc, rowid desc
         ) as _rn
     from {{ source('raw', 'orders') }}
 )

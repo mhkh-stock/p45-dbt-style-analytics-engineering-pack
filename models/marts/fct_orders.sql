@@ -1,10 +1,11 @@
 -- config(materialized='incremental', unique_key='order_id')
--- Order fact. Incremental: on later runs only rows whose updated_at is
--- newer than the watermark already in the table are merged in
--- (delete + insert on order_id), so a late correction replaces its old
--- row instead of duplicating it, and re-running the same batch is a
--- no-op. The engine appends the watermark predicate at run time,
--- exactly where dbt's is_incremental() block would sit.
+-- Order fact. Incremental: on later runs the engine merges only new
+-- or changed rows (delete + insert on order_id, comparing every
+-- column with the row already loaded), so a late correction replaces
+-- its old row instead of duplicating it -- including one whose
+-- updated_at equals or predates the watermark, which a watermark-only
+-- merge would silently lose -- and re-running the same batch merges
+-- 0 rows. In real dbt this is the is_incremental() merge block.
 select
     order_id,
     customer_id,

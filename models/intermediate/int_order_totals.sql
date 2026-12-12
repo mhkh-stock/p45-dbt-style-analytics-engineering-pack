@@ -10,17 +10,21 @@ select
     o.discount_pct,
     o.updated_at,
     count(i.item_id)                       as line_count,
-    sum(i.qty)                             as units,
-    sum(i.line_gross_pkr)                  as gross_pkr,
-    sum(i.line_gross_pkr)
-      - cast(round(sum(i.line_gross_pkr) * (100 - o.discount_pct) / 100.0)
+    coalesce(sum(i.qty), 0)                as units,
+    coalesce(sum(i.line_gross_pkr), 0)     as gross_pkr,
+    coalesce(sum(i.line_gross_pkr), 0)
+      - cast(round(coalesce(sum(i.line_gross_pkr), 0)
+                   * (100 - o.discount_pct) / 100.0)
              as integer)                   as discount_pkr,
-    cast(round(sum(i.line_gross_pkr) * (100 - o.discount_pct) / 100.0)
+    cast(round(coalesce(sum(i.line_gross_pkr), 0)
+               * (100 - o.discount_pct) / 100.0)
          as integer)                       as net_pkr,
-    sum(i.line_cost_pkr)                   as cost_pkr,
+    coalesce(sum(i.line_cost_pkr), 0)      as cost_pkr,
     coalesce(pay.paid_pkr, 0)              as paid_pkr
 from {{ ref('stg_orders') }} o
-join {{ ref('int_order_items_enriched') }} i
+-- LEFT join: an order with no lines yet (e.g. just placed) still
+-- belongs in the fact with zero money, never silently dropped
+left join {{ ref('int_order_items_enriched') }} i
   on i.order_id = o.order_id
 left join (
     select order_id, sum(amount_pkr) as paid_pkr

@@ -14,11 +14,13 @@ models:
       - name: status
         description: "Order lifecycle state."
         tests:
+          - not_null
           - accepted_values:
               values: [completed, cancelled, refunded, pending]
       - name: channel
         description: "Sales channel the order came through."
         tests:
+          - not_null
           - accepted_values:
               values: [store, web, app, phone]
   - name: stg_order_items
@@ -30,10 +32,12 @@ models:
       - name: order_id
         description: "Order this line belongs to."
         tests:
+          - not_null
           - relationships: {to: stg_orders, field: order_id}
       - name: product_id
         description: "Product on this line."
         tests:
+          - not_null
           - relationships: {to: stg_products, field: product_id}
       - name: qty
         description: "Units ordered."
@@ -47,6 +51,7 @@ models:
       - name: segment
         description: "retail, wholesale or online."
         tests:
+          - not_null
           - accepted_values:
               values: [retail, wholesale, online]
   - name: stg_products
@@ -67,10 +72,12 @@ models:
       - name: order_id
         description: "Order the payment settles."
         tests:
+          - not_null
           - relationships: {to: stg_orders, field: order_id}
       - name: method
         description: "How the customer paid."
         tests:
+          - not_null
           - accepted_values:
               values: [cash, card, bank_transfer, mobile_wallet]
   - name: int_order_items_enriched

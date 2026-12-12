@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Charts: model DAG diagram, test results, daily revenue (P45)."""
+import csv
 import json
 import sqlite3
 from pathlib import Path
@@ -15,16 +16,24 @@ NAVY, TEAL, AMBER, RED, GREY = "#1f3a5f", "#1b8a7a", "#d99a16", "#c0392b", "#6b7
 
 
 def dag_diagram(summary, log):
-    layers = [
-        ("sources", ["raw.orders", "raw.order_items", "raw.payments",
-                     "raw.customers", "raw.products"], GREY),
-        ("staging", ["stg_orders", "stg_order_items", "stg_payments",
-                     "stg_customers", "stg_products"], TEAL),
-        ("intermediate", ["int_order_items_enriched", "int_order_totals"],
-         NAVY),
-        ("marts", ["dim_customers", "dim_products", "fct_orders",
-                   "fct_daily_revenue"], AMBER),
-    ]
+    # nodes/layers come from the generated catalogue + lineage edges,
+    # never a typed list: a new model or source must appear in the
+    # diagram (and its edges must draw) without editing this file
+    with open(OUT / "model_catalogue_SAMPLE.csv", newline="") as f:
+        catalogue = list(csv.DictReader(f))
+    layer_order = ["staging", "intermediate", "marts"]
+    layers = [("sources",
+               sorted({a for a, _ in log["edges"]
+                       if a.startswith("raw.")}), GREY)]
+    colours = {"staging": TEAL, "intermediate": NAVY, "marts": AMBER}
+    seen_layers = layer_order + sorted(
+        {c["layer"] for c in catalogue} - set(layer_order))
+    for layer in seen_layers:
+        nodes = [c["model"] for c in catalogue if c["layer"] == layer]
+        if nodes:
+            layers.append((layer, nodes, colours.get(layer, GREY)))
+    incremental = {c["model"] for c in catalogue
+                   if c["materialization"] == "incremental"}
     pos = {}
     fig, ax = plt.subplots(figsize=(13, 7))
     for li, (layer, nodes, colour) in enumerate(layers):
@@ -39,17 +48,23 @@ def dag_diagram(summary, log):
                 (x, y - 0.42), 2.2, 0.84,
                 boxstyle="round,pad=0.04,rounding_size=0.12",
                 facecolor=colour, edgecolor="white", alpha=0.92))
-            label = node + ("\n(incremental)" if node == "fct_orders" else "")
+            label = node + ("\n(incremental)" if node in incremental
+                            else "")
             ax.text(x + 1.1, y, label, ha="center", va="center",
                     fontsize=8.5, color="white", fontweight="bold")
     for a, b in log["edges"]:
+        if a not in pos or b not in pos:
+            continue
         x1, y1 = pos[a]; x2, y2 = pos[b]
         ax.annotate("", xy=(x2 - 0.05, y2), xytext=(x1 + 2.25, y1),
                     arrowprops=dict(arrowstyle="->", color="#9ca3af",
                                     lw=1.1, shrinkA=0, shrinkB=0,
                                     connectionstyle="arc3,rad=0.08"))
-    ax.set_xlim(-0.3, 12.2); ax.set_ylim(0.2, 11.2); ax.axis("off")
-    ax.set_title("Model DAG — 5 sources, 11 models, 17 ref()/source() edges\n"
+    ax.set_xlim(-0.3, 3.2 * len(layers) - 0.4)
+    ax.set_ylim(0.2, 11.2); ax.axis("off")
+    ax.set_title(f"Model DAG — {summary['sources']} sources, "
+                 f"{summary['models']} models, {summary['dag_edges']} "
+                 "ref()/source() edges\n"
                  "Mehran Fresh Foods (SAMPLE) · dbt-style on SQLite",
                  fontsize=12, fontweight="bold", color=NAVY)
     fig.tight_layout()
@@ -59,9 +74,14 @@ def dag_diagram(summary, log):
 
 
 def test_chart(summary):
-    types = ["unique", "not_null", "accepted_values", "relationships",
-             "singular"]
     log = json.loads((OUT / "run_log.json").read_text())
+    # every test type present in the run gets a bar; a typed list
+    # would silently omit a new type while the title counted it
+    preferred = ["unique", "not_null", "accepted_values",
+                 "relationships", "singular"]
+    present = {t["type"] for t in log["tests"]}
+    types = [t for t in preferred if t in present] + \
+        sorted(present - set(preferred))
     fig, ax = plt.subplots(figsize=(9, 4.6))
     bottom = [0] * len(types)
     for status, colour in (("PASS", TEAL), ("WARN", AMBER), ("FAIL", RED)):

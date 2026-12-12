@@ -43,13 +43,17 @@
         "order_items": 211,
         "payments": 67
       },
+      "batch2_new_orders": 77,
+      "batch2_corrections": 1,
       "watermark_updated_at": "2026-11-22 21:51:00",
       "fct_orders_rows_merged": 78,
+      "fct_orders_rows_deleted": 0,
       "fct_orders_rows_total": 990
     },
     {
       "phase": "3_idempotent_rerun",
       "fct_orders_rows_merged": 0,
+      "fct_orders_rows_deleted": 0,
       "fct_orders_rows_total": 990
     }
   ],
@@ -85,6 +89,16 @@
       "detail": "null values"
     },
     {
+      "test": "not_null_stg_orders_status",
+      "type": "not_null",
+      "model": "stg_orders",
+      "column": "status",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
       "test": "accepted_values_stg_orders_status",
       "type": "accepted_values",
       "model": "stg_orders",
@@ -93,6 +107,16 @@
       "failures": 0,
       "status": "PASS",
       "detail": "values outside ['completed', 'cancelled', 'refunded', 'pending']"
+    },
+    {
+      "test": "not_null_stg_orders_channel",
+      "type": "not_null",
+      "model": "stg_orders",
+      "column": "channel",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
     },
     {
       "test": "accepted_values_stg_orders_channel",
@@ -125,6 +149,16 @@
       "detail": "null values"
     },
     {
+      "test": "not_null_stg_order_items_order_id",
+      "type": "not_null",
+      "model": "stg_order_items",
+      "column": "order_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
       "test": "relationships_stg_order_items_order_id",
       "type": "relationships",
       "model": "stg_order_items",
@@ -133,6 +167,16 @@
       "failures": 0,
       "status": "PASS",
       "detail": "orphans vs stg_orders.order_id"
+    },
+    {
+      "test": "not_null_stg_order_items_product_id",
+      "type": "not_null",
+      "model": "stg_order_items",
+      "column": "product_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
     },
     {
       "test": "relationships_stg_order_items_product_id",
@@ -169,6 +213,16 @@
       "type": "not_null",
       "model": "stg_customers",
       "column": "customer_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "not_null_stg_customers_segment",
+      "type": "not_null",
+      "model": "stg_customers",
+      "column": "segment",
       "severity": "error",
       "failures": 0,
       "status": "PASS",
@@ -235,6 +289,16 @@
       "detail": "null values"
     },
     {
+      "test": "not_null_stg_payments_order_id",
+      "type": "not_null",
+      "model": "stg_payments",
+      "column": "order_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
       "test": "relationships_stg_payments_order_id",
       "type": "relationships",
       "model": "stg_payments",
@@ -243,6 +307,16 @@
       "failures": 0,
       "status": "PASS",
       "detail": "orphans vs stg_orders.order_id"
+    },
+    {
+      "test": "not_null_stg_payments_method",
+      "type": "not_null",
+      "model": "stg_payments",
+      "column": "method",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
     },
     {
       "test": "accepted_values_stg_payments_method",
@@ -493,6 +567,16 @@
       "failures": 0,
       "status": "PASS",
       "detail": "rows returned by tests/assert_no_negative_revenue.sql"
+    },
+    {
+      "test": "assert_valid_amounts",
+      "type": "singular",
+      "model": "stg_order_items",
+      "column": "-",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "rows returned by tests/assert_valid_amounts.sql"
     }
   ],
   "freshness": [

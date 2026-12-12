@@ -99,15 +99,23 @@ def main():
     ws.column_dimensions["C"].width = 58
     ws["A1"] = "P45 — dbt-Style Analytics Engineering Pack (SAMPLE)"
     ws["A1"].font = TITLE
-    ws["A2"] = ("Mehran Fresh Foods, Hyderabad (fictional) · 2026-09-01 to "
-                "2026-11-29 · dbt concepts on SQLite — real dbt NOT run. "
-                "Blue cells are live formulas.")
+    ws["A2"] = (f"Mehran Fresh Foods, Hyderabad (fictional) · "
+                f"{summary['period']} · dbt concepts on SQLite — real "
+                "dbt NOT run. Blue cells are live formulas.")
     ws["A2"].alignment = Alignment(wrap_text=True)
     n_tests, n_models, n_daily = len(log["tests"]), len(catalogue), len(daily)
+    n_fresh = len(log["freshness"])
     inc = summary["incremental"]
+    layers_note = " + ".join(
+        f"{layer} {count}"
+        for layer, count in summary["models_by_layer"].items())
+    stale_note = ", ".join(
+        f"{f['source']} {f['age_hours']}h {f['status']}"
+        for f in log["freshness"] if f["status"] != "PASS") or "none stale"
+    best_month = max((r[1] for r in daily), default="-")
     rows = [
         ("Models in DAG", f"=COUNTA(Models!A2:A{n_models + 1})",
-         "staging 5 + intermediate 2 + marts 4"),
+         layers_note),
         ("Lineage edges (ref/source)",
          f"=COUNTA(Lineage!A2:A{len(log['edges']) + 1})",
          "parsed from the model SQL files"),
@@ -117,18 +125,23 @@ def main():
         ("Tests WARN", f'=COUNTIF(Tests!G2:G{n_tests + 1},"WARN")',
          "warn severity: reported, build not failed"),
         ("Tests FAIL", f'=COUNTIF(Tests!G2:G{n_tests + 1},"FAIL")',
-         "planted 'whatsapp' channel rows — named, not hidden"),
+         "failing tests are named on the Tests sheet, not hidden"),
         ("Test pass rate", None, "PASS / total"),
         ("Sources fresh (PASS)",
-         '=COUNTIF(Freshness!F2:F6,"PASS")', "of 5 sources"),
+         f'=COUNTIF(Freshness!F2:F{n_fresh + 1},"PASS")',
+         f"of {n_fresh} sources"),
         ("Sources stale WARN / FAIL",
-         '=COUNTIF(Freshness!F2:F6,"WARN")&" / "'
-         '&COUNTIF(Freshness!F2:F6,"FAIL")',
-         "customers 54h, products 120h at reference time"),
-        ("fct_orders rows (final)", summary["orders_total"],
-         f"initial {inc['initial_fct_orders_rows']} + merged "
-         f"{inc['rows_merged']} (incl. 1 correction replacing its row); "
-         f"re-run merged {inc['rerun_rows_merged']}"),
+         f'=COUNTIF(Freshness!F2:F{n_fresh + 1},"WARN")&" / "'
+         f'&COUNTIF(Freshness!F2:F{n_fresh + 1},"FAIL")',
+         stale_note),
+        ("fct_orders rows (final)",
+         f'=SUMIF(Models!A2:A{n_models + 1},"fct_orders",'
+         f'Models!D2:D{n_models + 1})',
+         f"initial {inc['initial_fct_orders_rows']}, batch 2 merged "
+         f"{inc['rows_merged']} new/changed rows "
+         f"({inc.get('batch2_new_orders')} new orders + "
+         f"{inc.get('batch2_corrections')} correction(s) replacing "
+         f"their row); re-run merged {inc['rerun_rows_merged']}"),
         ("Completed orders",
          f"=SUM(DailyRevenue!C2:C{n_daily + 1})", "from fct_daily_revenue"),
         ("Net revenue PKR (completed)",
@@ -136,10 +149,10 @@ def main():
          "ties to fct_orders net for completed orders"),
         ("Margin PKR", f"=SUM(DailyRevenue!H2:H{n_daily + 1})", ""),
         ("Margin % of net revenue", None, ""),
-        ("Best day net revenue PKR (Nov)",
+        (f"Best day net revenue PKR ({best_month})",
          f'=_xlfn.MAXIFS(DailyRevenue!G2:G{n_daily + 1},'
-         f'DailyRevenue!B2:B{n_daily + 1},"2026-11")',
-         "MAXIFS over the daily mart"),
+         f'DailyRevenue!B2:B{n_daily + 1},"{best_month}")',
+         "MAXIFS over the daily mart, latest month in the data"),
         ("Top category (gross sold)",
          summary["top_category"]["category"],
          f"PKR {summary['top_category']['gross_pkr']:,} gross on "
@@ -177,10 +190,14 @@ def main():
         "singular tests in tests/*.sql, source freshness from",
         "models/sources.yml, docs generated from the YAML.",
         "",
-        "Incremental: fct_orders merges only rows with updated_at newer",
-        "than the table watermark (delete+insert on order_id). Batch 2",
-        "merged 78 rows (77 new orders + 1 late correction replacing",
-        "its pending row); re-running merged 0 — idempotent.",
+        "Incremental: fct_orders merges new/changed rows only",
+        "(delete+insert on order_id, every column compared, so a late",
+        "correction is caught even at/before the watermark). Batch 2",
+        f"merged {inc['rows_merged']} rows "
+        f"({inc.get('batch2_new_orders')} new orders + "
+        f"{inc.get('batch2_corrections')} correction(s) replacing "
+        "their row);",
+        f"re-running merged {inc['rerun_rows_merged']} — idempotent.",
         "",
         "On a client warehouse the same models/tests/docs move to real",
         "dbt; only the connection profile and Jinja config blocks change.",

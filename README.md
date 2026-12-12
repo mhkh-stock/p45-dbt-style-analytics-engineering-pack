@@ -3,7 +3,7 @@
 **Client (SAMPLE):** Mehran Fresh Foods, Hyderabad — fictional food
 retailer · **Period:** Tue 2026-09-01 → Sun 2026-11-29, 90 days ·
 **Built:** 5 sources → 11 models (5 staging + 2 intermediate + 4 marts),
-17 lineage edges, 44 tests · **Status: SAMPLE delivery on DEMO data**
+17 lineage edges, 52 tests · **Status: SAMPLE delivery on DEMO data**
 **Tools:** Python · SQL (SQLite) · YAML model/test config · Excel
 (live formulas) · reportlab · matplotlib
 **Deliverable:** `outputs/dbt_workbook_SAMPLE.xlsx` +
@@ -41,16 +41,18 @@ same YAML that declares the tests.
   `int_*` intermediate → `dim_customers`, `dim_products`, `fct_orders`,
   `fct_daily_revenue`. Build order is topologically sorted from the
   parsed `ref()`/`source()` calls and cycle-checked.
-- **44 tests: 41 pass, 2 warn, 1 fail** — and the non-passes are the
+- **52 tests: 49 pass, 2 warn, 1 fail** — and the non-passes are the
   point. FAIL: `accepted_values_stg_orders_channel` (2 orders on
   channel `whatsapp`, not in the accepted list — a decision the test
   forces). WARN: 3 completed orders with no payment; 5 orders above
   the 30% discount cap. Planted defects, found and named, not hidden.
 - **Incremental fact proven**: `fct_orders` built 913 orders, then
   batch 2 landed 78 order rows (77 new + 1 late correction of a
-  pending order). The merge took only rows newer than the
-  `updated_at` watermark, merged 78 by delete+insert on `order_id`
-  (the correction replaced its old row), total **990** orders.
+  pending order). The merge took new/changed rows only (every
+  column compared with the row already loaded, so a correction at
+  or before the `updated_at` watermark is still caught), merged 78
+  by delete+insert on `order_id` (the correction replaced its old
+  row), total **990** orders.
   Re-running the same merge merged **0 rows** — idempotent, so a
   retried pipeline cannot double-count revenue.
 - **Freshness**: judged at 2026-11-30 08:00 against warn 24h / error
@@ -70,13 +72,14 @@ same YAML that declares the tests.
 
 ## The method (plainly stated)
 
-**Layer:** staging cleans one source each (and dedupes late
-corrections to the latest row per order); intermediate joins and
+**Layer:** staging cleans one source each (and dedupes re-landed /
+corrected rows to the latest version per key); intermediate joins and
 defines order money once; marts stay thin. **Parse, don't draw:**
 lineage comes from `ref()`/`source()` in the SQL files. **Test as
 code:** unique / not_null / relationships / accepted_values in YAML,
 singular business rules as SQL files, severity warn vs error.
-**Merge incrementally:** watermark + delete+insert on the unique key.
+**Merge incrementally:** new/changed-row detection + delete+insert
+on the unique key (watermark reported, not trusted alone).
 **Check freshness** before trusting a source. **Generate docs** from
 the config. **Verify:** `src/checks.py` recomputes revenue from the
 raw CSVs without SQL, re-parses the DAG, re-derives every test
@@ -84,19 +87,23 @@ result, and recalculates the workbook in LibreOffice.
 
 **Limits, stated upfront:** this is dbt's method, not dbt — no Jinja
 macros, snapshots (SCD2), metrics layer or docs site; those are the
-real-dbt upgrade path. Incremental needs a reliable `updated_at`;
-sources without one need a lookback or full-refresh strategy. Tests
+real-dbt upgrade path. The merge compares full rows, so it does not
+depend on a reliable `updated_at` alone, but a source that changes
+meaning without changing values still needs a full refresh. Tests
 prove the declared rules, not that the rules are the right ones.
+`--client` rebuilds from client-shaped CSVs and runs the generic
+checks; the SAMPLE labels in the workbook/report are renamed as part
+of a client delivery.
 
 ## What is inside
 
 | File | What it does |
 |---|---|
-| `outputs/dbt_workbook_SAMPLE.xlsx` | The deliverable: Overview (live-formula KPIs) + Models + Tests (44) + Lineage + Freshness + DailyRevenue (90 days) + Method |
+| `outputs/dbt_workbook_SAMPLE.xlsx` | The deliverable: Overview (live-formula KPIs) + Models + Tests (52) + Lineage + Freshness + DailyRevenue (90 days) + Method |
 | `outputs/dbt_report_SAMPLE.pdf` | The deliverable: 3-page report — DAG, test results, incremental + freshness, marts |
 | `outputs/dag_diagram.png` | Model DAG: 5 sources → staging → intermediate → marts, 17 edges |
 | `outputs/test_results.png` / `daily_revenue.png` | Tests by type/status; daily net revenue from the mart |
-| `outputs/test_results_SAMPLE.csv` | All 44 test results with severity and failing-row counts |
+| `outputs/test_results_SAMPLE.csv` | All 52 test results with severity and failing-row counts |
 | `outputs/freshness_SAMPLE.csv` | Source freshness: age, thresholds, status |
 | `outputs/lineage_edges_SAMPLE.csv` | All 17 DAG edges as data |
 | `outputs/model_catalogue_SAMPLE.csv` / `.json` | Generated docs catalogue: 11 models, columns, deps, tests, rows |
@@ -107,7 +114,7 @@ prove the declared rules, not that the rules are the right ones.
 | `models/intermediate/int_*.sql` (2) | Enriched lines; order totals (money defined once) |
 | `models/marts/*.sql` (4) | `dim_customers`, `dim_products`, `fct_orders` (incremental), `fct_daily_revenue` |
 | `models/sources.yml` / `schema.yml` | Source freshness config; model docs + schema tests |
-| `tests/*.sql` (3) | Singular tests: negative revenue, unpaid completed, discount cap |
+| `tests/*.sql` (4) | Singular tests: negative revenue, completed paid in full, discount cap, valid amounts |
 | `data/raw/*_SAMPLE.csv` | SAMPLE sources + batch-2 incremental files (see `data/README.md`) |
 | `data/processed/analytics.db` | Built database (SQLite — generated locally; NOT stored in the repo) |
 | `data/schema.sql` | Raw source DDL as landed |
@@ -123,7 +130,7 @@ prove the declared rules, not that the rules are the right ones.
 | `src/build_report.py` / `build_method.py` | Report PDF; method.md → PDF |
 | `src/checks.py` | Verification suite — independent recompute incl. LibreOffice recalc |
 | `src/run_all.py` | One-command rebuild + checks (`--client` skips SAMPLE generation) |
-| `requirements.txt` | Pinned: `openpyxl==3.1.2`, `reportlab==5.0.1`, `matplotlib==3.6.3`, `numpy==1.26.4`, `PyYAML==6.0.1` (Python 3.12) |
+| `requirements.txt` | Pinned: `openpyxl==3.1.2`, `reportlab==5.0.1`, `matplotlib==3.8.4`, `numpy==1.26.4`, `PyYAML==6.0.2` (Python 3.12) |
 
 ## How it fits together
 
@@ -132,7 +139,7 @@ raw sources ──▶ stg_* (views, dedupe) ──▶ int_* (join, money once) �
      │                  ▲                        ▲                          ▲
      └─ freshness ──────┴──── ref()/source() parsed from every model file ──┘
                                         │
-              DAG order ──▶ build ──▶ incremental merge ──▶ 44 tests ──▶ docs
+              DAG order ──▶ build ──▶ incremental merge ──▶ 52 tests ──▶ docs
 ```
 
 ## Rebuild

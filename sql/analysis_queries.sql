@@ -24,13 +24,13 @@ FROM dim_products GROUP BY category ORDER BY gross_pkr DESC;
 SELECT customer_id, city, segment, completed_orders, lifetime_net_pkr
 FROM dim_customers ORDER BY lifetime_net_pkr DESC LIMIT 10;
 
--- 6. Best and worst revenue days
+-- 6. Best revenue days
 SELECT order_date, completed_orders, net_revenue_pkr
 FROM fct_daily_revenue ORDER BY net_revenue_pkr DESC LIMIT 5;
 
--- 7. Completed orders with no payment (singular test, as a query)
+-- 7. Completed orders not paid in full (singular test, as a query)
 SELECT order_id, order_date, net_pkr FROM fct_orders
-WHERE status = 'completed' AND paid_pkr = 0;
+WHERE status = 'completed' AND paid_pkr <> net_pkr;
 
 -- 8. Discounts above the 30% policy cap (singular test, as a query)
 SELECT order_id, discount_pct, gross_pkr, discount_pkr FROM fct_orders

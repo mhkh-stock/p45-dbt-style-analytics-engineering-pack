@@ -43,7 +43,7 @@ def main():
     e.append(Paragraph("P45 — dbt-Style Analytics Engineering Pack", H1))
     e.append(Paragraph(
         "Mehran Fresh Foods, Hyderabad (<b>fictional, SAMPLE data</b>) · "
-        "1 Sep – 29 Nov 2026 (90 days) · sources → staging → intermediate "
+        f"{s['period']} · sources → staging → intermediate "
         "→ marts, with a model DAG, schema tests, an incremental fact, "
         "source freshness and generated docs.", BODY))
     e.append(Spacer(1, 3 * mm))
@@ -56,7 +56,10 @@ def main():
     e.append(Spacer(1, 3 * mm))
     e.append(tbl([
         ["Headline", "Value"],
-        ["Models (5 staging / 2 intermediate / 4 marts)", str(s["models"])],
+        ["Models (" + " / ".join(
+            f"{count} {layer}"
+            for layer, count in s["models_by_layer"].items()) + ")",
+         str(s["models"])],
         ["DAG edges parsed from ref()/source()", str(s["dag_edges"])],
         ["Tests", f"{s['tests_total']} — {s['tests_by_status']['PASS']} "
                   f"pass, {s['tests_by_status']['WARN']} warn, "
@@ -101,11 +104,14 @@ def main():
     e.append(Paragraph(
         f"<font face='Courier'>fct_orders</font> first built "
         f"{inc['initial_fct_orders_rows']:,} orders. Batch 2 then landed "
-        f"{inc['batch2_order_rows']} order rows (77 new orders + 1 late "
-        "correction: a pending order completing). The merge took only "
-        f"rows newer than the watermark ({inc['watermark_updated_at']}), "
+        f"{inc['batch2_order_rows']} order rows "
+        f"({inc.get('batch2_new_orders')} new orders + "
+        f"{inc.get('batch2_corrections')} late correction(s)). The "
+        "merge took new/changed rows only (every column compared "
+        f"with the row already loaded; watermark "
+        f"{inc['watermark_updated_at']}), "
         f"merged {inc['rows_merged']} rows by delete+insert on "
-        f"order_id — the correction replaced its old row instead of "
+        f"order_id — each correction replaced its old row instead of "
         f"duplicating it — giving {inc['rows_total_after_merge']:,} "
         f"orders. Re-running the same merge merged "
         f"{inc['rerun_rows_merged']} rows: idempotent.", BODY))
@@ -115,10 +121,13 @@ def main():
         rows.append([f["source"], f["newest_loaded_at"],
                      str(f["age_hours"]), f["status"]])
     e.append(tbl(rows, [45 * mm, 50 * mm, 30 * mm, 45 * mm]))
+    stale = ", ".join(
+        f"{f['source']} ({f['age_hours']}h, {f['status']})"
+        for f in s["freshness"] if f["status"] != "PASS") or "none"
     e.append(Paragraph(
-        "Freshness judged at 2026-11-30 08:00 against warn 24h / error "
-        "72h. Customers (54h, WARN) and products (120h, FAIL) are stale "
-        "in the SAMPLE on purpose — the check finds them before a "
+        f"Freshness judged at {s['reference_now']} against the "
+        "warn/error thresholds in models/sources.yml. Stale in the "
+        f"SAMPLE on purpose: {stale} — the check finds them before a "
         "report quietly uses old master data.", BODY))
     e.append(Paragraph("The marts answer the business question", H2))
     e.append(Image(str(OUT / "daily_revenue.png"), width=165 * mm,
@@ -131,7 +140,8 @@ def main():
         f"fct_daily_revenue ({s['daily_rows']} days). Top category by "
         f"gross sold: {s['top_category']['category']} "
         f"(PKR {s['top_category']['gross_pkr']:,}). "
-        f"{s['customers_with_orders']} of 120 customers ordered. "
+        f"{s['customers_with_orders']} of {s['customers_total']} "
+        "customers have completed orders. "
         "Docs for every model are generated from the YAML into "
         "<font face='Courier'>outputs/model_docs_SAMPLE.md</font> and "
         "the catalogue CSV/JSON — edit the YAML, regenerate, done.",

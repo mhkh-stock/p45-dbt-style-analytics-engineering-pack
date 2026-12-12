@@ -7,7 +7,7 @@
     "depends_on": "raw.customers",
     "columns": "customer_id (Primary key of the customer.); customer_name; city; segment (retail, wholesale or online.); signed_up_on",
     "column_count": 5,
-    "tests": 3,
+    "tests": 4,
     "rows": 120,
     "sql_file": "models/staging/stg_customers.sql"
   },
@@ -19,7 +19,7 @@
     "depends_on": "raw.order_items",
     "columns": "item_id (Primary key of the order line.); order_id (Order this line belongs to.); product_id (Product on this line.); qty (Units ordered.); unit_price_pkr; line_gross_pkr",
     "column_count": 6,
-    "tests": 5,
+    "tests": 8,
     "rows": 2990,
     "sql_file": "models/staging/stg_order_items.sql"
   },
@@ -31,7 +31,7 @@
     "depends_on": "raw.orders",
     "columns": "order_id (Primary key of the order.); customer_id (Customer who placed the order.); order_date; status (Order lifecycle state.); channel (Sales channel the order came through.); discount_pct; updated_at",
     "column_count": 7,
-    "tests": 5,
+    "tests": 7,
     "rows": 990,
     "sql_file": "models/staging/stg_orders.sql"
   },
@@ -43,7 +43,7 @@
     "depends_on": "raw.payments",
     "columns": "payment_id (Primary key of the payment.); order_id (Order the payment settles.); method (How the customer paid.); amount_pkr; paid_at",
     "column_count": 5,
-    "tests": 4,
+    "tests": 6,
     "rows": 861,
     "sql_file": "models/staging/stg_payments.sql"
   },

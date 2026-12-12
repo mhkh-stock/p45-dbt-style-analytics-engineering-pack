@@ -10,17 +10,26 @@ docs catalogue, the LibreOffice-recalculated workbook values, the
 README's computed numbers, and that every promised file exists.
 
 Prints ALL CHECKS PASSED + count, or fails on the first mismatch.
+With --client the SAMPLE-number assertions are skipped and only the
+generic invariants run, so client-shaped data is graded on tie-outs
+and re-derived tests, not on the SAMPLE's planted numbers.
 """
 import csv
 import json
 import math
 import re
+import shutil
 import sqlite3
+import subprocess
+import sys
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+import yaml
 from openpyxl import load_workbook
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW, OUT = ROOT / "data" / "raw", ROOT / "outputs"
@@ -39,7 +48,16 @@ def read_csv(name):
         return list(csv.DictReader(f))
 
 
+SAMPLE = "--client" not in sys.argv
+
+
 def main():
+    for rel in ("outputs/dbt_summary.json", "outputs/run_log.json",
+                "data/processed/analytics.db"):
+        if not (ROOT / rel).exists():
+            print(f"FAIL: {rel} missing; run src/run_all.py first",
+                  file=sys.stderr)
+            raise SystemExit(1)
     summary = json.loads((OUT / "dbt_summary.json").read_text())
     log = json.loads((OUT / "run_log.json").read_text())
     conn = sqlite3.connect(ROOT / "data" / "processed" / "analytics.db")
@@ -60,8 +78,12 @@ def main():
         oid = int(o["order_id"])
         if oid not in latest or o["updated_at"] > latest[oid]["updated_at"]:
             latest[oid] = o
-    check(len(orders_raw) == 991, "raw order rows incl. correction = 991")
-    check(len(latest) == summary["orders_total"] == 990, "990 unique orders")
+    if SAMPLE:
+        check(len(orders_raw) == 991,
+              "raw order rows incl. correction = 991")
+    check(len(latest) == summary["orders_total"], "unique orders = fact")
+    if SAMPLE:
+        check(summary["orders_total"] == 990, "990 unique orders")
     gross_by_order, cost_by_order, units_by_order = \
         defaultdict(int), defaultdict(int), defaultdict(int)
     for i in items:
@@ -95,8 +117,12 @@ def main():
     check(exp["net"] == summary["net_revenue_pkr"], "net revenue recompute")
     check(exp["margin"] == summary["margin_pkr"], "margin recompute")
     check(exp["paid"] == summary["paid_pkr_completed"], "paid recompute")
-    check(exp["net"] - exp["paid"] == 50165, "3 unpaid orders = PKR 50,165")
-    check(len(daily) == summary["daily_rows"] == 90, "90 daily rows")
+    if SAMPLE:
+        check(exp["net"] - exp["paid"] == 50165,
+              "3 unpaid orders = PKR 50,165")
+    check(len(daily) == summary["daily_rows"], "daily rows = daily mart")
+    if SAMPLE:
+        check(summary["daily_rows"] == 90, "90 daily rows")
     check(sum(daily.values()) == summary["daily_revenue_pkr"],
           "daily mart ties to fact")
     for day, net in daily.items():
@@ -123,10 +149,14 @@ def main():
             edges.add((r, path.stem))
         for a, b in src_re.findall(sql):
             edges.add((f"{a}.{b}", path.stem))
-    check(len(models) == 11 == summary["models"], "11 model files")
+    check(len(models) == summary["models"], "model files = summary")
+    if SAMPLE:
+        check(summary["models"] == 11, "11 model files")
     check(edges == {tuple(e) for e in log["edges"]},
           "DAG edges match run log")
-    check(len(edges) == summary["dag_edges"] == 17, "17 DAG edges")
+    check(len(edges) == summary["dag_edges"], "DAG edges = summary")
+    if SAMPLE:
+        check(summary["dag_edges"] == 17, "17 DAG edges")
     order = log["build_order"]
     check(sorted(order) == sorted(models), "build order covers all models")
     pos = {n: i for i, n in enumerate(order)}
@@ -149,64 +179,154 @@ def main():
 
     # ---- incremental story -------------------------------------------
     inc = summary["incremental"]
-    check(inc["initial_fct_orders_rows"] == 913, "initial fact rows")
-    check(inc["batch2_order_rows"] == 78, "batch2 order rows")
-    check(inc["rows_merged"] == 78, "merged rows")
-    check(inc["rows_total_after_merge"] == 990, "fact rows after merge")
+    check(inc["rows_total_after_merge"] == summary["orders_total"],
+          "fact rows after merge = orders total")
     check(inc["rerun_rows_merged"] == 0, "idempotent re-run merged 0")
+    if SAMPLE:
+        check(inc["initial_fct_orders_rows"] == 913, "initial fact rows")
+        check(inc["batch2_order_rows"] == 78, "batch2 order rows")
+        check(inc["batch2_new_orders"] == 77, "batch2 new orders")
+        check(inc["batch2_corrections"] == 1, "batch2 corrections")
+        check(inc["rows_merged"] == 78, "merged rows")
+        check(inc["rows_total_after_merge"] == 990,
+              "fact rows after merge")
     check(q1("SELECT count(*) FROM fct_orders") ==
           q1("SELECT count(DISTINCT order_id) FROM fct_orders"),
           "no duplicate order_id in fact after merge")
 
-    # ---- every test result re-derived --------------------------------
-    check(len(log["tests"]) == summary["tests_total"] == 44, "44 tests")
-    check(summary["tests_by_status"] == {"PASS": 41, "WARN": 2, "FAIL": 1},
-          "41 pass / 2 warn / 1 fail")
-    check(summary["tests_by_type"] == {"unique": 11, "not_null": 19,
-          "accepted_values": 6, "relationships": 5, "singular": 3},
-          "test type mix")
+    # ---- every test result re-derived -------------------------------
+    # Each declared test's failing-row count is recomputed here with
+    # independent SQL (not the engine's), so a broken test compiler
+    # that always reports 0 failures cannot pass this suite.
+    check(len(log["tests"]) == summary["tests_total"], "tests total")
+    if SAMPLE:
+        check(summary["tests_total"] == 52, "52 tests")
+        check(summary["tests_by_status"] == {"PASS": 49, "WARN": 2,
+              "FAIL": 1}, "49 pass / 2 warn / 1 fail")
+        check(summary["tests_by_type"] == {"unique": 11, "not_null": 26,
+              "accepted_values": 6, "relationships": 5, "singular": 4},
+              "test type mix")
     with open(OUT / "test_results_SAMPLE.csv", newline="") as f:
         csv_tests = list(csv.DictReader(f))
-    check(len(csv_tests) == 44, "test_results CSV rows")
+    check(len(csv_tests) == summary["tests_total"], "test_results CSV rows")
     for t in log["tests"]:
         check(t["status"] == ("PASS" if t["failures"] == 0 else
                               "WARN" if t["severity"] == "warn" else "FAIL"),
               f"status logic {t['test']}")
+    schema = yaml.safe_load(
+        (ROOT / "models" / "schema.yml").read_text())["models"]
+    expected = {}
+    for model in schema:
+        for col in model.get("columns", []):
+            for test in col.get("tests", []):
+                kind, opts = (test, {}) if isinstance(test, str) \
+                    else next(iter(test.items()))
+                m, c = model["name"], col["name"]
+                if kind == "unique":
+                    n = q1(f"SELECT count(*) FROM (SELECT {c} FROM {m} "
+                           f"GROUP BY {c} HAVING count(*) > 1)")
+                elif kind == "not_null":
+                    n = q1(f"SELECT count(*) FROM {m} WHERE {c} IS NULL")
+                elif kind == "accepted_values":
+                    vals = opts["values"]
+                    ph = ",".join("?" * len(vals))
+                    n = conn.execute(
+                        f"SELECT count(*) FROM {m} WHERE {c} "
+                        f"NOT IN ({ph})", vals).fetchone()[0]
+                elif kind == "relationships":
+                    n = q1(
+                        f"SELECT count(*) FROM {m} child LEFT JOIN "
+                        f"{opts['to']} parent "
+                        f"ON parent.{opts['field']} = child.{c} "
+                        f"WHERE child.{c} IS NOT NULL "
+                        f"AND parent.{opts['field']} IS NULL")
+                else:
+                    raise AssertionError(f"unknown test kind {kind}")
+                expected[f"{kind}_{m}_{c}"] = n
+    for path in sorted((ROOT / "tests").glob("*.sql")):
+        sql = path.read_text()
+        compiled = re.sub(
+            r"\{\{\s*source\(\s*['\"]([^'\"]+)['\"]\s*,"
+            r"\s*['\"]([^'\"]+)['\"]\s*\)\s*\}\}",
+            lambda mm: f"raw_{mm.group(2)}", sql)
+        compiled = re.sub(
+            r"\{\{\s*ref\(\s*['\"]([^'\"]+)['\"]\s*\)\s*\}\}",
+            lambda mm: mm.group(1), compiled).strip().rstrip(";")
+        expected[path.stem] = q1(
+            f"SELECT count(*) FROM ({compiled})")
+    check(set(expected) == {t["test"] for t in log["tests"]},
+          "every declared test appears in the run log")
+    for t in log["tests"]:
+        check(t["failures"] == expected[t["test"]],
+              f"re-derived failures {t['test']}")
     # planted defects, counted straight from the marts
-    check(q1("SELECT count(*) FROM stg_orders WHERE channel='whatsapp'")
-          == 2, "2 whatsapp orders")
-    check(q1("SELECT count(*) FROM fct_orders WHERE discount_pct > 30")
-          == 5, "5 over-cap discounts")
-    check(q1("SELECT count(*) FROM fct_orders WHERE status='completed' "
-             "AND paid_pkr = 0") == 3, "3 unpaid completed orders")
-    check(q1("SELECT count(*) FROM fct_orders WHERE status='completed' "
-             "AND net_pkr < 0") == 0, "no negative revenue")
+    if SAMPLE:
+        check(q1("SELECT count(*) FROM stg_orders "
+                 "WHERE channel='whatsapp'") == 2, "2 whatsapp orders")
+        check(q1("SELECT count(*) FROM fct_orders "
+                 "WHERE discount_pct > 30") == 5, "5 over-cap discounts")
+        check(q1("SELECT count(*) FROM fct_orders "
+                 "WHERE status='completed' AND paid_pkr <> net_pkr") == 3,
+              "3 completed orders not paid in full")
+        check(q1("SELECT count(*) FROM fct_orders "
+                 "WHERE status='completed' AND net_pkr < 0") == 0,
+              "no negative revenue")
 
     # ---- freshness ages recomputed ------------------------------------
     ref = datetime.fromisoformat(summary["reference_now"])
     for f in summary["freshness"]:
+        if f["newest_loaded_at"] is None:
+            check(f["status"] == "FAIL" and f["age_hours"] is None,
+                  f"empty source is freshness FAIL {f['source']}")
+            continue
         age = (ref - datetime.fromisoformat(
             f["newest_loaded_at"])).total_seconds() / 3600
         check(abs(age - f["age_hours"]) < 0.01, f"freshness age {f['source']}")
-        want = "PASS" if age <= 24 else "WARN" if age <= 72 else "FAIL"
+        want = ("FAIL" if age < 0 else
+                "PASS" if age <= f["warn_after_hours"] else
+                "WARN" if age <= f["error_after_hours"] else "FAIL")
         check(f["status"] == want, f"freshness status {f['source']}")
-    check(summary["freshness_by_status"] == {"PASS": 3, "WARN": 1,
-                                             "FAIL": 1}, "freshness mix")
+    if SAMPLE:
+        check(summary["freshness_by_status"] == {"PASS": 3, "WARN": 1,
+                                                 "FAIL": 1},
+              "freshness mix")
 
     # ---- generated docs catalogue --------------------------------------
     with open(OUT / "model_catalogue_SAMPLE.csv", newline="") as f:
         catalogue = list(csv.DictReader(f))
-    check(len(catalogue) == 11, "catalogue models")
+    check(len(catalogue) == summary["models"], "catalogue models")
     docs = (OUT / "model_docs_SAMPLE.md").read_text()
     for c in catalogue:
         check(c["model"] in docs, f"docs mention {c['model']}")
         check(int(c["rows"]) == summary["model_rows_final"][c["model"]],
               f"catalogue rows {c['model']}")
         check(c["description"], f"catalogue description {c['model']}")
-    check(json.loads((OUT / "model_catalogue_SAMPLE.json").read_text())
-          == catalogue or len(json.loads(
-              (OUT / "model_catalogue_SAMPLE.json").read_text())) == 11,
-          "catalogue JSON")
+    catalogue_json = json.loads(
+        (OUT / "model_catalogue_SAMPLE.json").read_text())
+    check(len(catalogue_json) == len(catalogue), "catalogue JSON rows")
+    for csv_row, json_row in zip(catalogue, catalogue_json):
+        for key, value in csv_row.items():
+            check(str(json_row[key]) == value,
+                  f"catalogue JSON {csv_row['model']}.{key}")
+    # lineage + freshness CSVs match the run log exactly
+    with open(OUT / "lineage_edges_SAMPLE.csv", newline="") as f:
+        check([list(r.values()) for r in csv.DictReader(f)]
+              == [list(e) for e in log["edges"]], "lineage CSV = log")
+    with open(OUT / "freshness_SAMPLE.csv", newline="") as f:
+        fresh_csv = list(csv.DictReader(f))
+    check([r["source"] for r in fresh_csv]
+          == [f["source"] for f in log["freshness"]],
+          "freshness CSV sources")
+    check([r["status"] for r in fresh_csv]
+          == [f["status"] for f in log["freshness"]],
+          "freshness CSV statuses")
+    # every analysis query executes against the built database
+    queries = [q for q in (ROOT / "sql" / "analysis_queries.sql")
+               .read_text().split(";") if "SELECT" in q.upper()]
+    check(len(queries) == 10, "10 analysis queries")
+    for i, query in enumerate(queries, 1):
+        check(conn.execute(query).fetchall() is not None,
+              f"analysis query {i} executes")
 
     # ---- workbook: formulas present + LibreOffice values --------------
     wb = load_workbook(OUT / "dbt_workbook_SAMPLE.xlsx")
@@ -222,13 +342,19 @@ def main():
     recalc = OUT / ".recalc" / "dbt_workbook_SAMPLE.xlsx"
     check(recalc.exists(), "LibreOffice recalc copy exists")
     rov = load_workbook(recalc, data_only=True)["Overview"]
-    check(rov["B4"].value == 11, "recalc models")
-    check(rov["B5"].value == 17, "recalc edges")
-    check(rov["B6"].value == 44, "recalc tests total")
-    check(rov["B7"].value == 41 and rov["B8"].value == 2 and
-          rov["B9"].value == 1, "recalc test statuses")
-    check(abs(rov["B10"].value - 41 / 44) < 1e-9, "recalc pass rate")
-    check(rov["B11"].value == 3, "recalc fresh sources")
+    check(rov["B4"].value == summary["models"], "recalc models")
+    check(rov["B5"].value == summary["dag_edges"], "recalc edges")
+    check(rov["B6"].value == summary["tests_total"], "recalc tests total")
+    check(rov["B7"].value == summary["tests_by_status"]["PASS"]
+          and rov["B8"].value == summary["tests_by_status"]["WARN"]
+          and rov["B9"].value == summary["tests_by_status"]["FAIL"],
+          "recalc test statuses")
+    check(abs(rov["B10"].value - summary["tests_by_status"]["PASS"]
+              / summary["tests_total"]) < 1e-9, "recalc pass rate")
+    check(rov["B11"].value == summary["freshness_by_status"]["PASS"],
+          "recalc fresh sources")
+    check(rov["B13"].value == summary["orders_total"],
+          "recalc fct_orders rows formula")
     check(rov["B14"].value == summary["orders_completed"],
           "recalc completed orders")
     check(rov["B15"].value == summary["net_revenue_pkr"],
@@ -237,8 +363,11 @@ def main():
     check(abs(rov["B17"].value -
               summary["margin_pkr"] / summary["net_revenue_pkr"]) < 1e-9,
           "recalc margin %")
-    nov_best = max(v for d, v in daily.items() if d.startswith("2026-11"))
-    check(rov["B18"].value == nov_best, "recalc MAXIFS best Nov day")
+    latest_month = max(d[:7] for d in daily)
+    month_best = max(v for d, v in daily.items()
+                     if d.startswith(latest_month))
+    check(rov["B18"].value == month_best,
+          "recalc MAXIFS best day, latest month")
     for ws in load_workbook(recalc, data_only=True).worksheets:
         for row in ws.iter_rows():
             for c in row:
@@ -267,18 +396,82 @@ def main():
               f"file exists {rel}")
     check((ROOT / "LICENSE").stat().st_size == 270, "LICENSE 270 bytes")
     readme = (ROOT / "README.md").read_text()
-    for needle in ("49,581,251", "8,934,161", "44 tests", "41 pass",
-                   "990", "NOT installed or run", "SAMPLE",
-                   "Mehran Fresh Foods"):
+    needles = ("NOT installed or run", "SAMPLE", "Mehran Fresh Foods")
+    if SAMPLE:
+        needles += ("49,581,251", "8,934,161", "52 tests", "49 pass",
+                    "990")
+    for needle in needles:
         check(needle in readme, f"README states {needle}")
     pkg = (ROOT / "PACKAGE-NOTE.md").read_text()
     for needle in ("$20", "$65", "$140"):
         check(needle in pkg, f"PACKAGE-NOTE tier {needle}")
+    # report PDF text carries the headline + honesty statement
+    pdftotext = shutil.which("pdftotext")
+    if pdftotext:
+        text = subprocess.run(
+            [pdftotext, str(OUT / "dbt_report_SAMPLE.pdf"), "-"],
+            capture_output=True, text=True).stdout
+        check(f"{summary['net_revenue_pkr']:,}" in text,
+              "report PDF states net revenue")
+        check("not installed or run" in text.lower(),
+              "report PDF states real dbt not run")
     for png in ("dag_diagram.png", "test_results.png", "daily_revenue.png"):
         check((OUT / png).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n",
               f"{png} is a PNG")
     check((OUT / "dbt_report_SAMPLE.pdf").read_bytes()[:4] == b"%PDF",
           "report is a PDF")
+    # ---- regression: engine edge cases (variant-proven defects) -----
+    import engine
+    # ref()/source() parsing: double quotes work, comments do not
+    # invent edges, a repeated ref is one edge
+    code = engine._code_only(
+        "-- see ref('old_model')\n"
+        "select * from {{ ref(\"stg_orders\") }} a "
+        "join {{ ref('stg_orders') }} b on 1 = 1")
+    check(engine._dedupe(engine.REF_RE.findall(code)) == ["stg_orders"],
+          "ref parsing: quotes/comment/duplicate")
+    check(engine.parse_config(
+        '-- config(materialized="incremental", unique_key="order_id")')
+        ["materialized"] == "incremental", "config double quotes")
+    # incremental merge: empty target, equal/older updated_at
+    # correction, upstream delete, idempotent re-run
+    unit = sqlite3.connect(":memory:")
+    unit.execute("CREATE TABLE src (order_id INTEGER, "
+                 "updated_at TEXT, status TEXT)")
+    unit.execute("CREATE TABLE fct (order_id INTEGER, "
+                 "updated_at TEXT, status TEXT)")
+    unit.executemany("INSERT INTO src VALUES (?, ?, ?)", [
+        (1, "2026-01-02 10:00:00", "pending"),
+        (2, "2026-01-02 10:00:00", "pending")])
+    model = {"name": "fct", "sql": "select * from src",
+             "config": {"materialized": "incremental",
+                        "unique_key": "order_id"}}
+    merged, total, _, _ = engine.run_incremental(unit, model)
+    check((merged, total) == (2, 2), "incremental into empty target")
+    unit.execute("UPDATE src SET status='completed' WHERE order_id=1")
+    unit.execute("UPDATE src SET status='completed', "
+                 "updated_at='2025-12-31 09:00:00' WHERE order_id=2")
+    merged, total, _, _ = engine.run_incremental(unit, model)
+    check(merged == 2, "equal/older updated_at corrections merge")
+    check(unit.execute("SELECT count(*) FROM fct "
+                       "WHERE status='completed'").fetchone()[0] == 2,
+          "corrections replaced their rows")
+    merged, _, _, _ = engine.run_incremental(unit, model)
+    check(merged == 0, "incremental re-run merges 0")
+    unit.execute("DELETE FROM src WHERE order_id=2")
+    merged, total, _, deleted = engine.run_incremental(unit, model)
+    check((total, deleted) == (1, 1), "upstream delete removes fact row")
+    unit.close()
+    # freshness: empty source and future load are FAIL, not a crash
+    unit = sqlite3.connect(":memory:")
+    for table in ("orders", "order_items", "payments", "customers",
+                  "products"):
+        unit.execute(f"CREATE TABLE raw_{table} (_loaded_at TEXT)")
+    unit.execute("INSERT INTO raw_orders VALUES ('2999-01-01 00:00:00')")
+    fresh = {f["source"]: f["status"] for f in engine.freshness(unit)}
+    check(fresh["raw.orders"] == "FAIL", "future load freshness FAIL")
+    check(fresh["raw.products"] == "FAIL", "empty source freshness FAIL")
+    unit.close()
     conn.close()
     print(f"ALL CHECKS PASSED ({CHECKS} checks)")
 

@@ -27,7 +27,9 @@ reference time 2026-11-30 08:00 (`models/sources.yml`).
 
 Every raw row carries `_loaded_at` (when it landed) so source
 freshness can be checked; orders also carry `updated_at` (when the
-order last changed), which is the incremental watermark.
+order last changed), reported as the incremental watermark; the
+merge itself compares full rows, so a correction stamped at or
+before the watermark is still caught.
 
 ## Planted defects (the tests must find these)
 
@@ -36,7 +38,8 @@ order last changed), which is the incremental watermark.
 - 5 orders with `discount_pct` 35–45 — above the 30% policy cap, so
   the singular discount test WARNs.
 - 3 completed orders with no payment row — the singular
-  completed-orders-paid test WARNs.
+  completed-orders-paid test WARNs (it compares paid vs net, so a
+  part-payment would warn too).
 - `customers` landed 54h before the reference time (freshness WARN);
   `products` 120h before (freshness FAIL). Orders/items/payments are
   12–14h old (PASS).
