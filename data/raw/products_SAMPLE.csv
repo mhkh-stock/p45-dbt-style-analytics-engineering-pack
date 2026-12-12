@@ -1,0 +1,37 @@
+product_id,product_name,category,unit_cost_pkr,list_price_pkr,_loaded_at
+2001,Fresh Milk 1L,Dairy,2955,4017,2026-11-25 08:00:00
+2002,Yogurt 500g,Dairy,3161,3819,2026-11-25 08:00:00
+2003,Desi Ghee 1kg,Dairy,3329,4522,2026-11-25 08:00:00
+2004,Paneer 250g,Dairy,2403,3350,2026-11-25 08:00:00
+2005,Butter 200g,Dairy,1204,1620,2026-11-25 08:00:00
+2006,Cheese Slices 10pc,Dairy,1142,1614,2026-11-25 08:00:00
+2007,Whole Wheat Bread,Bakery,1228,1576,2026-11-25 08:00:00
+2008,Bun Pack 6pc,Bakery,2302,2974,2026-11-25 08:00:00
+2009,Cake Rusk 400g,Bakery,2981,4201,2026-11-25 08:00:00
+2010,Croissant 4pc,Bakery,964,1133,2026-11-25 08:00:00
+2011,Biscuits Family Pack,Bakery,1857,2571,2026-11-25 08:00:00
+2012,Puff Pastry 500g,Bakery,3140,3925,2026-11-25 08:00:00
+2013,Chicken Whole 1kg,Meat & Poultry,3761,4615,2026-11-25 08:00:00
+2014,Beef Mince 500g,Meat & Poultry,1624,2078,2026-11-25 08:00:00
+2015,Mutton Chops 500g,Meat & Poultry,1926,2543,2026-11-25 08:00:00
+2016,Chicken Breast 500g,Meat & Poultry,1668,2385,2026-11-25 08:00:00
+2017,Fish Rohu 1kg,Meat & Poultry,2642,3238,2026-11-25 08:00:00
+2018,Eggs Dozen,Meat & Poultry,2526,3607,2026-11-25 08:00:00
+2019,Tomatoes 1kg,Produce,3104,4347,2026-11-25 08:00:00
+2020,Onions 1kg,Produce,4163,5624,2026-11-25 08:00:00
+2021,Potatoes 1kg,Produce,234,281,2026-11-25 08:00:00
+2022,Green Chillies 250g,Produce,3911,5089,2026-11-25 08:00:00
+2023,Lemons 500g,Produce,2887,3497,2026-11-25 08:00:00
+2024,Bananas Dozen,Produce,2881,4065,2026-11-25 08:00:00
+2025,Basmati Rice 5kg,Pantry,2227,3080,2026-11-25 08:00:00
+2026,Atta 10kg,Pantry,1947,2524,2026-11-25 08:00:00
+2027,Cooking Oil 5L,Pantry,3838,4675,2026-11-25 08:00:00
+2028,Sugar 1kg,Pantry,2579,3384,2026-11-25 08:00:00
+2029,Daal Chana 1kg,Pantry,1510,1837,2026-11-25 08:00:00
+2030,Tea Leaves 950g,Pantry,1400,1849,2026-11-25 08:00:00
+2031,Frozen Paratha 5pc,Frozen,4179,5602,2026-11-25 08:00:00
+2032,Chicken Nuggets 500g,Frozen,1217,1484,2026-11-25 08:00:00
+2033,Frozen Peas 500g,Frozen,2435,3245,2026-11-25 08:00:00
+2034,Ice Cream 1.5L,Frozen,3985,5162,2026-11-25 08:00:00
+2035,Frozen Fries 1kg,Frozen,3182,3950,2026-11-25 08:00:00
+2036,Seekh Kebab 12pc,Frozen,3480,4453,2026-11-25 08:00:00

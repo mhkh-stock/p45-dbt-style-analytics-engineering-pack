@@ -1,0 +1,22 @@
+{
+  "business": "Mehran Fresh Foods, Hyderabad (fictional, SAMPLE)",
+  "seed": 45,
+  "period": "2026-09-01 to 2026-11-29",
+  "initial_load_through": "2026-11-22",
+  "reference_now": "2026-11-30 08:00:00",
+  "rows": {
+    "customers": 120,
+    "products": 36,
+    "orders_initial": 913,
+    "orders_batch2": 78,
+    "order_items": 2990,
+    "payments": 861
+  },
+  "planted_defects": [
+    "2 orders channel='whatsapp' (accepted_values should FAIL)",
+    "5 orders discount_pct 35-45 (singular policy test should WARN)",
+    "3 completed orders with no payment (singular test should WARN)",
+    "customers _loaded_at 54h old (freshness WARN), products 120h old (freshness ERROR)",
+    "batch2 carries 1 late correction (pending -> completed)"
+  ]
+}

@@ -1,0 +1,6 @@
+source,newest_loaded_at,age_hours,warn_after_hours,error_after_hours,status
+raw.orders,2026-11-29 20:00:00,12.0,24,72,PASS
+raw.order_items,2026-11-29 20:00:00,12.0,24,72,PASS
+raw.payments,2026-11-29 18:00:00,14.0,24,72,PASS
+raw.customers,2026-11-28 02:00:00,54.0,24,72,WARN
+raw.products,2026-11-25 08:00:00,120.0,24,72,FAIL

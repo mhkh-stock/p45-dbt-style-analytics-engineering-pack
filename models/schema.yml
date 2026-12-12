@@ -1,0 +1,145 @@
+# Model documentation + schema tests, dbt-style. Descriptions feed the
+# generated docs catalogue; tests are compiled to SQL and run after the
+# models build. severity: warn reports without failing the build.
+models:
+  - name: stg_orders
+    description: "Cleaned orders: one row per order, status/channel normalised."
+    columns:
+      - name: order_id
+        description: "Primary key of the order."
+        tests: [unique, not_null]
+      - name: customer_id
+        description: "Customer who placed the order."
+        tests: [not_null]
+      - name: status
+        description: "Order lifecycle state."
+        tests:
+          - accepted_values:
+              values: [completed, cancelled, refunded, pending]
+      - name: channel
+        description: "Sales channel the order came through."
+        tests:
+          - accepted_values:
+              values: [store, web, app, phone]
+  - name: stg_order_items
+    description: "Cleaned order lines with line gross computed."
+    columns:
+      - name: item_id
+        description: "Primary key of the order line."
+        tests: [unique, not_null]
+      - name: order_id
+        description: "Order this line belongs to."
+        tests:
+          - relationships: {to: stg_orders, field: order_id}
+      - name: product_id
+        description: "Product on this line."
+        tests:
+          - relationships: {to: stg_products, field: product_id}
+      - name: qty
+        description: "Units ordered."
+        tests: [not_null]
+  - name: stg_customers
+    description: "Cleaned customer master."
+    columns:
+      - name: customer_id
+        description: "Primary key of the customer."
+        tests: [unique, not_null]
+      - name: segment
+        description: "retail, wholesale or online."
+        tests:
+          - accepted_values:
+              values: [retail, wholesale, online]
+  - name: stg_products
+    description: "Cleaned product master with cost and list price."
+    columns:
+      - name: product_id
+        description: "Primary key of the product."
+        tests: [unique, not_null]
+      - name: category
+        description: "Product category."
+        tests: [not_null]
+  - name: stg_payments
+    description: "Cleaned payments received."
+    columns:
+      - name: payment_id
+        description: "Primary key of the payment."
+        tests: [unique, not_null]
+      - name: order_id
+        description: "Order the payment settles."
+        tests:
+          - relationships: {to: stg_orders, field: order_id}
+      - name: method
+        description: "How the customer paid."
+        tests:
+          - accepted_values:
+              values: [cash, card, bank_transfer, mobile_wallet]
+  - name: int_order_items_enriched
+    description: "Order lines joined to product attributes and line cost."
+    columns:
+      - name: item_id
+        description: "Order line key, carried from staging."
+        tests: [unique, not_null]
+      - name: category
+        description: "Product category for the line."
+        tests: [not_null]
+  - name: int_order_totals
+    description: "One row per order: gross, discount, net, cost, paid."
+    columns:
+      - name: order_id
+        description: "Order key."
+        tests: [unique, not_null]
+      - name: net_pkr
+        description: "Net order value after discount (PKR)."
+        tests: [not_null]
+      - name: customer_id
+        description: "Ordering customer."
+        tests:
+          - relationships: {to: stg_customers, field: customer_id}
+  - name: dim_customers
+    description: "Customer dimension with lifetime completed totals."
+    columns:
+      - name: customer_id
+        description: "Customer key."
+        tests: [unique, not_null]
+      - name: lifetime_net_pkr
+        description: "Lifetime net revenue from completed orders (PKR)."
+        tests: [not_null]
+  - name: dim_products
+    description: "Product dimension with units and gross sold."
+    columns:
+      - name: product_id
+        description: "Product key."
+        tests: [unique, not_null]
+      - name: category
+        description: "Product category."
+        tests:
+          - accepted_values:
+              values: ["Dairy", "Bakery", "Meat & Poultry", "Produce",
+                       "Pantry", "Frozen"]
+  - name: fct_orders
+    description: "Incremental order fact: one row per order, merged on order_id."
+    columns:
+      - name: order_id
+        description: "Order key (unique_key for the incremental merge)."
+        tests: [unique, not_null]
+      - name: customer_id
+        description: "Ordering customer."
+        tests:
+          - relationships: {to: dim_customers, field: customer_id}
+      - name: status
+        description: "Order lifecycle state."
+        tests:
+          - accepted_values:
+              values: [completed, cancelled, refunded, pending]
+      - name: net_pkr
+        description: "Net order value after discount (PKR)."
+        tests: [not_null]
+  - name: fct_daily_revenue
+    description: "Daily completed-order revenue, one row per day."
+    columns:
+      - name: order_date
+        description: "Calendar day."
+        tests: [unique, not_null]
+      - name: net_revenue_pkr
+        description: "Net revenue for the day (PKR)."
+        tests: [not_null]

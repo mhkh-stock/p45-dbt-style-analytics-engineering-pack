@@ -1,0 +1,28 @@
+# Source definitions, dbt-style: every raw table the project reads,
+# where it came from, and how fresh it must be. Freshness is judged
+# against reference_now (in a live project: the current time).
+reference_now: "2026-11-30 08:00:00"
+sources:
+  - name: raw
+    description: "Operational exports landed as-is (SAMPLE CSVs here)."
+    tables:
+      - name: orders
+        description: "One row per order from the order system."
+        loaded_at_field: _loaded_at
+        freshness: {warn_after_hours: 24, error_after_hours: 72}
+      - name: order_items
+        description: "One row per order line."
+        loaded_at_field: _loaded_at
+        freshness: {warn_after_hours: 24, error_after_hours: 72}
+      - name: payments
+        description: "One row per payment received."
+        loaded_at_field: _loaded_at
+        freshness: {warn_after_hours: 24, error_after_hours: 72}
+      - name: customers
+        description: "Customer master list."
+        loaded_at_field: _loaded_at
+        freshness: {warn_after_hours: 24, error_after_hours: 72}
+      - name: products
+        description: "Product master list with cost and list price."
+        loaded_at_field: _loaded_at
+        freshness: {warn_after_hours: 24, error_after_hours: 72}

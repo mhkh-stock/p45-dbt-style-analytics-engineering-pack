@@ -1,0 +1,10 @@
+# Pinned to the exact versions that built this delivery (verified Dec 2026).
+openpyxl==3.1.2
+reportlab==5.0.1
+matplotlib==3.6.3
+numpy==1.26.4
+PyYAML==6.0.1
+# Python 3.12. The dbt-style engine, models, tests and checks are SQL +
+# stdlib (+ PyYAML for models/*.yml); openpyxl is used only by the
+# workbook build/checks, reportlab + matplotlib only by PDFs/charts.
+# NOTE: real dbt is NOT a dependency -- it was not installed or run.

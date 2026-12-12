@@ -1,0 +1,623 @@
+{
+  "build_order": [
+    "stg_customers",
+    "stg_order_items",
+    "stg_orders",
+    "stg_payments",
+    "stg_products",
+    "int_order_items_enriched",
+    "int_order_totals",
+    "dim_customers",
+    "dim_products",
+    "fct_orders",
+    "fct_daily_revenue"
+  ],
+  "phases": [
+    {
+      "phase": "1_initial_build",
+      "raw_rows": {
+        "orders": 913,
+        "order_items": 2779,
+        "payments": 794,
+        "customers": 120,
+        "products": 36
+      },
+      "model_rows": {
+        "stg_customers": 120,
+        "stg_order_items": 2779,
+        "stg_orders": 913,
+        "stg_payments": 794,
+        "stg_products": 36,
+        "int_order_items_enriched": 2779,
+        "int_order_totals": 913,
+        "dim_customers": 120,
+        "dim_products": 36,
+        "fct_orders": 913,
+        "fct_daily_revenue": 83
+      }
+    },
+    {
+      "phase": "2_incremental_batch2",
+      "batch2_rows": {
+        "orders": 78,
+        "order_items": 211,
+        "payments": 67
+      },
+      "watermark_updated_at": "2026-11-22 21:51:00",
+      "fct_orders_rows_merged": 78,
+      "fct_orders_rows_total": 990
+    },
+    {
+      "phase": "3_idempotent_rerun",
+      "fct_orders_rows_merged": 0,
+      "fct_orders_rows_total": 990
+    }
+  ],
+  "tests": [
+    {
+      "test": "unique_stg_orders_order_id",
+      "type": "unique",
+      "model": "stg_orders",
+      "column": "order_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "duplicate key values"
+    },
+    {
+      "test": "not_null_stg_orders_order_id",
+      "type": "not_null",
+      "model": "stg_orders",
+      "column": "order_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "not_null_stg_orders_customer_id",
+      "type": "not_null",
+      "model": "stg_orders",
+      "column": "customer_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "accepted_values_stg_orders_status",
+      "type": "accepted_values",
+      "model": "stg_orders",
+      "column": "status",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "values outside ['completed', 'cancelled', 'refunded', 'pending']"
+    },
+    {
+      "test": "accepted_values_stg_orders_channel",
+      "type": "accepted_values",
+      "model": "stg_orders",
+      "column": "channel",
+      "severity": "error",
+      "failures": 2,
+      "status": "FAIL",
+      "detail": "values outside ['store', 'web', 'app', 'phone']"
+    },
+    {
+      "test": "unique_stg_order_items_item_id",
+      "type": "unique",
+      "model": "stg_order_items",
+      "column": "item_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "duplicate key values"
+    },
+    {
+      "test": "not_null_stg_order_items_item_id",
+      "type": "not_null",
+      "model": "stg_order_items",
+      "column": "item_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "relationships_stg_order_items_order_id",
+      "type": "relationships",
+      "model": "stg_order_items",
+      "column": "order_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "orphans vs stg_orders.order_id"
+    },
+    {
+      "test": "relationships_stg_order_items_product_id",
+      "type": "relationships",
+      "model": "stg_order_items",
+      "column": "product_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "orphans vs stg_products.product_id"
+    },
+    {
+      "test": "not_null_stg_order_items_qty",
+      "type": "not_null",
+      "model": "stg_order_items",
+      "column": "qty",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "unique_stg_customers_customer_id",
+      "type": "unique",
+      "model": "stg_customers",
+      "column": "customer_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "duplicate key values"
+    },
+    {
+      "test": "not_null_stg_customers_customer_id",
+      "type": "not_null",
+      "model": "stg_customers",
+      "column": "customer_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "accepted_values_stg_customers_segment",
+      "type": "accepted_values",
+      "model": "stg_customers",
+      "column": "segment",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "values outside ['retail', 'wholesale', 'online']"
+    },
+    {
+      "test": "unique_stg_products_product_id",
+      "type": "unique",
+      "model": "stg_products",
+      "column": "product_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "duplicate key values"
+    },
+    {
+      "test": "not_null_stg_products_product_id",
+      "type": "not_null",
+      "model": "stg_products",
+      "column": "product_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "not_null_stg_products_category",
+      "type": "not_null",
+      "model": "stg_products",
+      "column": "category",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "unique_stg_payments_payment_id",
+      "type": "unique",
+      "model": "stg_payments",
+      "column": "payment_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "duplicate key values"
+    },
+    {
+      "test": "not_null_stg_payments_payment_id",
+      "type": "not_null",
+      "model": "stg_payments",
+      "column": "payment_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "relationships_stg_payments_order_id",
+      "type": "relationships",
+      "model": "stg_payments",
+      "column": "order_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "orphans vs stg_orders.order_id"
+    },
+    {
+      "test": "accepted_values_stg_payments_method",
+      "type": "accepted_values",
+      "model": "stg_payments",
+      "column": "method",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "values outside ['cash', 'card', 'bank_transfer', 'mobile_wallet']"
+    },
+    {
+      "test": "unique_int_order_items_enriched_item_id",
+      "type": "unique",
+      "model": "int_order_items_enriched",
+      "column": "item_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "duplicate key values"
+    },
+    {
+      "test": "not_null_int_order_items_enriched_item_id",
+      "type": "not_null",
+      "model": "int_order_items_enriched",
+      "column": "item_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "not_null_int_order_items_enriched_category",
+      "type": "not_null",
+      "model": "int_order_items_enriched",
+      "column": "category",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "unique_int_order_totals_order_id",
+      "type": "unique",
+      "model": "int_order_totals",
+      "column": "order_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "duplicate key values"
+    },
+    {
+      "test": "not_null_int_order_totals_order_id",
+      "type": "not_null",
+      "model": "int_order_totals",
+      "column": "order_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "not_null_int_order_totals_net_pkr",
+      "type": "not_null",
+      "model": "int_order_totals",
+      "column": "net_pkr",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "relationships_int_order_totals_customer_id",
+      "type": "relationships",
+      "model": "int_order_totals",
+      "column": "customer_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "orphans vs stg_customers.customer_id"
+    },
+    {
+      "test": "unique_dim_customers_customer_id",
+      "type": "unique",
+      "model": "dim_customers",
+      "column": "customer_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "duplicate key values"
+    },
+    {
+      "test": "not_null_dim_customers_customer_id",
+      "type": "not_null",
+      "model": "dim_customers",
+      "column": "customer_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "not_null_dim_customers_lifetime_net_pkr",
+      "type": "not_null",
+      "model": "dim_customers",
+      "column": "lifetime_net_pkr",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "unique_dim_products_product_id",
+      "type": "unique",
+      "model": "dim_products",
+      "column": "product_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "duplicate key values"
+    },
+    {
+      "test": "not_null_dim_products_product_id",
+      "type": "not_null",
+      "model": "dim_products",
+      "column": "product_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "accepted_values_dim_products_category",
+      "type": "accepted_values",
+      "model": "dim_products",
+      "column": "category",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "values outside ['Dairy', 'Bakery', 'Meat & Poultry', 'Produce', 'Pantry', 'Frozen']"
+    },
+    {
+      "test": "unique_fct_orders_order_id",
+      "type": "unique",
+      "model": "fct_orders",
+      "column": "order_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "duplicate key values"
+    },
+    {
+      "test": "not_null_fct_orders_order_id",
+      "type": "not_null",
+      "model": "fct_orders",
+      "column": "order_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "relationships_fct_orders_customer_id",
+      "type": "relationships",
+      "model": "fct_orders",
+      "column": "customer_id",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "orphans vs dim_customers.customer_id"
+    },
+    {
+      "test": "accepted_values_fct_orders_status",
+      "type": "accepted_values",
+      "model": "fct_orders",
+      "column": "status",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "values outside ['completed', 'cancelled', 'refunded', 'pending']"
+    },
+    {
+      "test": "not_null_fct_orders_net_pkr",
+      "type": "not_null",
+      "model": "fct_orders",
+      "column": "net_pkr",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "unique_fct_daily_revenue_order_date",
+      "type": "unique",
+      "model": "fct_daily_revenue",
+      "column": "order_date",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "duplicate key values"
+    },
+    {
+      "test": "not_null_fct_daily_revenue_order_date",
+      "type": "not_null",
+      "model": "fct_daily_revenue",
+      "column": "order_date",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "not_null_fct_daily_revenue_net_revenue_pkr",
+      "type": "not_null",
+      "model": "fct_daily_revenue",
+      "column": "net_revenue_pkr",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "null values"
+    },
+    {
+      "test": "assert_completed_orders_paid",
+      "type": "singular",
+      "model": "fct_orders",
+      "column": "-",
+      "severity": "warn",
+      "failures": 3,
+      "status": "WARN",
+      "detail": "rows returned by tests/assert_completed_orders_paid.sql"
+    },
+    {
+      "test": "assert_discount_within_policy",
+      "type": "singular",
+      "model": "fct_orders",
+      "column": "-",
+      "severity": "warn",
+      "failures": 5,
+      "status": "WARN",
+      "detail": "rows returned by tests/assert_discount_within_policy.sql"
+    },
+    {
+      "test": "assert_no_negative_revenue",
+      "type": "singular",
+      "model": "fct_orders",
+      "column": "-",
+      "severity": "error",
+      "failures": 0,
+      "status": "PASS",
+      "detail": "rows returned by tests/assert_no_negative_revenue.sql"
+    }
+  ],
+  "freshness": [
+    {
+      "source": "raw.orders",
+      "newest_loaded_at": "2026-11-29 20:00:00",
+      "age_hours": 12.0,
+      "warn_after_hours": 24,
+      "error_after_hours": 72,
+      "status": "PASS"
+    },
+    {
+      "source": "raw.order_items",
+      "newest_loaded_at": "2026-11-29 20:00:00",
+      "age_hours": 12.0,
+      "warn_after_hours": 24,
+      "error_after_hours": 72,
+      "status": "PASS"
+    },
+    {
+      "source": "raw.payments",
+      "newest_loaded_at": "2026-11-29 18:00:00",
+      "age_hours": 14.0,
+      "warn_after_hours": 24,
+      "error_after_hours": 72,
+      "status": "PASS"
+    },
+    {
+      "source": "raw.customers",
+      "newest_loaded_at": "2026-11-28 02:00:00",
+      "age_hours": 54.0,
+      "warn_after_hours": 24,
+      "error_after_hours": 72,
+      "status": "WARN"
+    },
+    {
+      "source": "raw.products",
+      "newest_loaded_at": "2026-11-25 08:00:00",
+      "age_hours": 120.0,
+      "warn_after_hours": 24,
+      "error_after_hours": 72,
+      "status": "FAIL"
+    }
+  ],
+  "edges": [
+    [
+      "fct_orders",
+      "fct_daily_revenue"
+    ],
+    [
+      "int_order_items_enriched",
+      "dim_products"
+    ],
+    [
+      "int_order_items_enriched",
+      "int_order_totals"
+    ],
+    [
+      "int_order_totals",
+      "dim_customers"
+    ],
+    [
+      "int_order_totals",
+      "dim_products"
+    ],
+    [
+      "int_order_totals",
+      "fct_orders"
+    ],
+    [
+      "raw.customers",
+      "stg_customers"
+    ],
+    [
+      "raw.order_items",
+      "stg_order_items"
+    ],
+    [
+      "raw.orders",
+      "stg_orders"
+    ],
+    [
+      "raw.payments",
+      "stg_payments"
+    ],
+    [
+      "raw.products",
+      "stg_products"
+    ],
+    [
+      "stg_customers",
+      "dim_customers"
+    ],
+    [
+      "stg_order_items",
+      "int_order_items_enriched"
+    ],
+    [
+      "stg_orders",
+      "int_order_totals"
+    ],
+    [
+      "stg_payments",
+      "int_order_totals"
+    ],
+    [
+      "stg_products",
+      "dim_products"
+    ],
+    [
+      "stg_products",
+      "int_order_items_enriched"
+    ]
+  ],
+  "model_rows_final": {
+    "stg_customers": 120,
+    "stg_order_items": 2990,
+    "stg_orders": 990,
+    "stg_payments": 861,
+    "stg_products": 36,
+    "int_order_items_enriched": 2990,
+    "int_order_totals": 990,
+    "dim_customers": 120,
+    "dim_products": 36,
+    "fct_orders": 990,
+    "fct_daily_revenue": 90
+  }
+}

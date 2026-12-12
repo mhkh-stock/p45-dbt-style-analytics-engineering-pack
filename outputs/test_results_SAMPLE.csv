@@ -1,0 +1,45 @@
+test,type,model,column,severity,failures,status,detail
+unique_stg_orders_order_id,unique,stg_orders,order_id,error,0,PASS,duplicate key values
+not_null_stg_orders_order_id,not_null,stg_orders,order_id,error,0,PASS,null values
+not_null_stg_orders_customer_id,not_null,stg_orders,customer_id,error,0,PASS,null values
+accepted_values_stg_orders_status,accepted_values,stg_orders,status,error,0,PASS,"values outside ['completed', 'cancelled', 'refunded', 'pending']"
+accepted_values_stg_orders_channel,accepted_values,stg_orders,channel,error,2,FAIL,"values outside ['store', 'web', 'app', 'phone']"
+unique_stg_order_items_item_id,unique,stg_order_items,item_id,error,0,PASS,duplicate key values
+not_null_stg_order_items_item_id,not_null,stg_order_items,item_id,error,0,PASS,null values
+relationships_stg_order_items_order_id,relationships,stg_order_items,order_id,error,0,PASS,orphans vs stg_orders.order_id
+relationships_stg_order_items_product_id,relationships,stg_order_items,product_id,error,0,PASS,orphans vs stg_products.product_id
+not_null_stg_order_items_qty,not_null,stg_order_items,qty,error,0,PASS,null values
+unique_stg_customers_customer_id,unique,stg_customers,customer_id,error,0,PASS,duplicate key values
+not_null_stg_customers_customer_id,not_null,stg_customers,customer_id,error,0,PASS,null values
+accepted_values_stg_customers_segment,accepted_values,stg_customers,segment,error,0,PASS,"values outside ['retail', 'wholesale', 'online']"
+unique_stg_products_product_id,unique,stg_products,product_id,error,0,PASS,duplicate key values
+not_null_stg_products_product_id,not_null,stg_products,product_id,error,0,PASS,null values
+not_null_stg_products_category,not_null,stg_products,category,error,0,PASS,null values
+unique_stg_payments_payment_id,unique,stg_payments,payment_id,error,0,PASS,duplicate key values
+not_null_stg_payments_payment_id,not_null,stg_payments,payment_id,error,0,PASS,null values
+relationships_stg_payments_order_id,relationships,stg_payments,order_id,error,0,PASS,orphans vs stg_orders.order_id
+accepted_values_stg_payments_method,accepted_values,stg_payments,method,error,0,PASS,"values outside ['cash', 'card', 'bank_transfer', 'mobile_wallet']"
+unique_int_order_items_enriched_item_id,unique,int_order_items_enriched,item_id,error,0,PASS,duplicate key values
+not_null_int_order_items_enriched_item_id,not_null,int_order_items_enriched,item_id,error,0,PASS,null values
+not_null_int_order_items_enriched_category,not_null,int_order_items_enriched,category,error,0,PASS,null values
+unique_int_order_totals_order_id,unique,int_order_totals,order_id,error,0,PASS,duplicate key values
+not_null_int_order_totals_order_id,not_null,int_order_totals,order_id,error,0,PASS,null values
+not_null_int_order_totals_net_pkr,not_null,int_order_totals,net_pkr,error,0,PASS,null values
+relationships_int_order_totals_customer_id,relationships,int_order_totals,customer_id,error,0,PASS,orphans vs stg_customers.customer_id
+unique_dim_customers_customer_id,unique,dim_customers,customer_id,error,0,PASS,duplicate key values
+not_null_dim_customers_customer_id,not_null,dim_customers,customer_id,error,0,PASS,null values
+not_null_dim_customers_lifetime_net_pkr,not_null,dim_customers,lifetime_net_pkr,error,0,PASS,null values
+unique_dim_products_product_id,unique,dim_products,product_id,error,0,PASS,duplicate key values
+not_null_dim_products_product_id,not_null,dim_products,product_id,error,0,PASS,null values
+accepted_values_dim_products_category,accepted_values,dim_products,category,error,0,PASS,"values outside ['Dairy', 'Bakery', 'Meat & Poultry', 'Produce', 'Pantry', 'Frozen']"
+unique_fct_orders_order_id,unique,fct_orders,order_id,error,0,PASS,duplicate key values
+not_null_fct_orders_order_id,not_null,fct_orders,order_id,error,0,PASS,null values
+relationships_fct_orders_customer_id,relationships,fct_orders,customer_id,error,0,PASS,orphans vs dim_customers.customer_id
+accepted_values_fct_orders_status,accepted_values,fct_orders,status,error,0,PASS,"values outside ['completed', 'cancelled', 'refunded', 'pending']"
+not_null_fct_orders_net_pkr,not_null,fct_orders,net_pkr,error,0,PASS,null values
+unique_fct_daily_revenue_order_date,unique,fct_daily_revenue,order_date,error,0,PASS,duplicate key values
+not_null_fct_daily_revenue_order_date,not_null,fct_daily_revenue,order_date,error,0,PASS,null values
+not_null_fct_daily_revenue_net_revenue_pkr,not_null,fct_daily_revenue,net_revenue_pkr,error,0,PASS,null values
+assert_completed_orders_paid,singular,fct_orders,-,warn,3,WARN,rows returned by tests/assert_completed_orders_paid.sql
+assert_discount_within_policy,singular,fct_orders,-,warn,5,WARN,rows returned by tests/assert_discount_within_policy.sql
+assert_no_negative_revenue,singular,fct_orders,-,error,0,PASS,rows returned by tests/assert_no_negative_revenue.sql
